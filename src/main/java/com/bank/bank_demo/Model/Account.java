@@ -2,11 +2,13 @@ package com.bank.bank_demo.Model;
 
 
 import java.time.LocalDateTime;
+import java.util.UUID;
+
+import org.hibernate.annotations.CreationTimestamp;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Min;
@@ -18,8 +20,9 @@ import jakarta.validation.constraints.NotNull;
 public class Account{
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long accountId;
+    @GeneratedValue(generator = "uuid7")
+    @Column(name = "transaction_id", updatable = false, nullable = false, columnDefinition = "BINARY(16)")
+    private UUID accountId;
 
     @NotBlank(message = "กรุณากรอกชื่อบัญชี ห้ามว่าง")
     @Column(name = "account_name", nullable=false)
@@ -38,14 +41,14 @@ public class Account{
     @Column(name= "balance", nullable=false)
     private Double balanceAmount = 0.0;
 
-    @NotNull(message= "วันสร้างบัญชีห้ามว่าง")
+    @CreationTimestamp
     @Column(name= "createAt", nullable=false)
     private LocalDateTime createAt;
     
     public Account() {}
 
-    public Long getAccountId() { return accountId; }
-    public void setAccountId(Long accountId) { this.accountId = accountId; }
+    public UUID getAccountId() { return accountId; }
+    public void setAccountId(UUID accountId) { this.accountId = accountId; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

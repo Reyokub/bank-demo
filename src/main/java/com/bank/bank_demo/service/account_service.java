@@ -1,6 +1,7 @@
 package com.bank.bank_demo.service;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -19,10 +20,10 @@ public class account_service {
     public List<Account> getAllAccount(){
         return account_rp.findAll();
     }
-    public Account getAccountId(Long id){
+    public Account getAccountId(UUID id){
         return account_rp.findById(id).orElseThrow();
     }
-    public Account updateAccount(Long id, Account account){
+    public Account updateAccount(UUID id, Account account){
         Account oldAccount = getAccountId(id);
         oldAccount.setName(account.getName());
         oldAccount.setEmail(account.getEmail());
@@ -30,7 +31,7 @@ public class account_service {
 
         return account_rp.save(oldAccount);
     }
-    public void deleteAccount(Long id){
+    public void deleteAccount(UUID id){
         Account accountDel = getAccountId(id);
 
         if(accountDel.getBalanceAmount() > 0){
