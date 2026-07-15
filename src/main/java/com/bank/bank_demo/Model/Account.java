@@ -1,0 +1,64 @@
+package com.bank.bank_demo.Model;
+
+
+import java.time.LocalDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+@Entity
+@Table(name = "account_profile")
+public class Account{
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long accountId;
+
+    @NotBlank(message = "กรุณากรอกชื่อบัญชี ห้ามว่าง")
+    @Column(name = "account_name", nullable=false)
+    private String name;
+
+    @NotBlank(message = "กรุณากรอกอีเมล ห้ามว่าง")
+    @Column(name = "account_email", nullable=false)
+    private String email;
+
+    @NotBlank(message = "กรุณากรอกเบอร์โทรศัพท์ ห้ามว่าง")
+    @Column(name = "account_phone", nullable=false)
+    private String phone;
+
+    @NotNull(message= "ยอดเงิน ห้ามว่าง")
+    @Min(value = 0, message= "ยอดเงินต้องไม่ต่ำกว่า 0 บาท")
+    @Column(name= "balance", nullable=false)
+    private Double balanceAmount = 0.0;
+
+    @NotNull(message= "วันสร้างบัญชีห้ามว่าง")
+    @Column(name= "createAt", nullable=false)
+    private LocalDateTime createAt;
+    
+    public Account() {}
+
+    public Long getAccountId() { return accountId; }
+    public void setAccountId(Long accountId) { this.accountId = accountId; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public Double getBalanceAmount() { return balanceAmount; }
+    public void setBalanceAmount(Double balanceAmount) { this.balanceAmount = balanceAmount; }
+
+    public LocalDateTime getCreatedAt() { return createAt; }
+    public void setCreatedAt(LocalDateTime createAt) { this.createAt = createAt; }
+}
