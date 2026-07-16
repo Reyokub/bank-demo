@@ -38,7 +38,7 @@ public class transaction_service {
     @Transactional
     public Transaction withdraw(UUID accUuid, Double amount){
         Account account = account_rp.findById(accUuid).orElseThrow();
-        if(account.getBalanceAmount() > amount){
+        if(account.getBalanceAmount() < amount){
             throw new IllegalArgumentException("ยอดเงินในบัญชีไม่เพียงพอ ยอดเงิน : " + account.getBalanceAmount() + "บาท");
         }
         double newBalance= account.getBalanceAmount() - amount;
