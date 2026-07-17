@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ปิดบัญชี - Bank Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style> body { font-family: 'Prompt', sans-serif; } </style>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex justify-center items-start">
+    <div class="max-w-4xl w-full space-y-6">
+        <div class="bg-white p-8 rounded-3xl shadow-lg border border-slate-200">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-rose-600">❌ ปิดและลบบัญชีธนาคาร</h2>
+                <a href="/index.html" class="text-sm font-medium text-slate-500 hover:text-blue-600">⬅️ กลับหน้าหลัก</a>
+            </div>
+
+            <div class="space-y-3 mb-6">
+                <div class="flex gap-3">
+                    <input type="text" id="deleteInput" placeholder="กรอกชื่อ หรือรหัส UUID ที่ต้องการลบ..." class="w-full px-4 py-2.5 border rounded-xl focus:ring-2 focus:ring-rose-500 text-sm outline-none font-mono">
+                    <button onclick="triggerDelete()" class="bg-rose-600 hover:bg-rose-700 text-white px-6 py-2.5 rounded-xl font-medium whitespace-nowrap shadow flex items-center gap-1">🗑️ ยืนยันลบ</button>
+                </div>
+                <div class="bg-rose-50 p-3 rounded-xl border border-rose-100">
+                    <span class="text-xs font-bold text-rose-700 block mb-2">⭐ คลิกเลือกจาก 5 บัญชีล่าสุดเพื่อใส่ลงช่องลบด้านบน:</span>
+                    <div id="top5Delete" class="flex flex-wrap gap-2 text-xs">⏳ กำลังโหลด...</div>
+                </div>
+            </div>
+            <p id="delStatus" class="text-sm font-medium"></p>
+
+            <h3 class="text-lg font-bold text-slate-800 mt-8 mb-4">📋 บัญชีทั้งหมดในระบบ (ค้นหาแล้วกดปุ่มลบทางขวาได้เลย)</h3>
+            <div class="border rounded-2xl overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b">
+                        <tr>
+                            <th class="py-3 px-4">ชื่อเจ้าของ</th>
+                            <th class="py-3 px-4">อีเมล / เบอร์โทร</th>
+                            <th class="py-3 px-4">UUID</th>
+                            <th class="py-3 px-4 text-center">คำสั่ง</th>
+                        </tr>
+                    </thead>
+                    <tbody id="allTable" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <script src="/js/close-account.js"></script>
+</body>
+</html>

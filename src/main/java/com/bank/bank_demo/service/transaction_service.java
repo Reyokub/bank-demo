@@ -1,5 +1,6 @@
 package com.bank.bank_demo.service;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,5 +53,15 @@ public class transaction_service {
         txt.setBalanceAfter(newBalance);
 
         return transaction_rp.save(txt);
+    }
+    public Double getBalance(UUID accUuid){
+        Account account = account_rp.findById(accUuid)
+            .orElseThrow(() -> new RuntimeException("Not Found Id" + accUuid));
+        return account.getBalanceAmount();
+    }
+    public List<Transaction> getHistory(UUID accUuid){
+        account_rp.findById(accUuid)
+            .orElseThrow(() -> new RuntimeException("Not Found Id" + accUuid));
+        return transaction_rp.findByAccount_AccountIdOrderByTimestampAsc(accUuid);
     }
 }
