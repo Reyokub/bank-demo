@@ -51,20 +51,21 @@
                         <tbody id="historyTable" class="divide-y divide-slate-100"></tbody>
                     </table>
                 </div>
-                <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <p class="text-sm text-slate-500">
                         <span id="pageDisplay">หน้า 0 / 0</span>
                         <span class="mx-2">·</span>
                         <span id="totalElementsDisplay">ธุรกรรมทั้งหมด 0 รายการ</span>
                     </p>
-                    <div class="flex gap-2">
-                        <button id="previousPage" type="button" disabled class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed">ก่อนหน้า</button>
-                        <button id="nextPage" type="button" disabled class="px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed">ถัดไป</button>
-                    </div>
+                    <nav aria-label="Pagination" class="flex flex-wrap items-center justify-center gap-1 max-w-full">
+                        <button id="previousPage" type="button" disabled class="px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-sm">ก่อนหน้า</button>
+                        <div id="pageNumbers" class="flex flex-wrap items-center justify-center gap-1 min-w-0"></div>
+                        <button id="nextPage" type="button" disabled class="px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-sm">ถัดไป</button>
+                    </nav>
                 </div>
             </div>
         </div>
     </div>
-    <script src="/js/history.js?v=2"></script>
+    <script src="/js/history.js?v=5"></script>
 </body>
 </html>

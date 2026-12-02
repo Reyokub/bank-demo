@@ -86,11 +86,66 @@ function setTableMessage(message, className = 'py-6 text-center text-slate-400')
     document.getElementById('historyTable').replaceChildren(row);
 }
 
+function renderPageNumbers(page) {
+    const container = document.getElementById('pageNumbers');
+    const totalPages = Number(page.totalPages || 0);
+    const activePage = Number(page.number || 0);
+    container.replaceChildren();
+    if (totalPages === 0) return;
+
+    const visiblePages = new Set();
+    if (totalPages <= 7) {
+        for (let index = 0; index < totalPages; index++) visiblePages.add(index);
+    } else {
+        visiblePages.add(0);
+        visiblePages.add(totalPages - 1);
+        let start;
+        let end;
+        if (activePage <= 2) {
+            start = 0;
+            end = 5;
+        } else if (activePage >= totalPages - 3) {
+            start = totalPages - 6;
+            end = totalPages - 1;
+        } else {
+            start = activePage - 2;
+            end = activePage + 2;
+        }
+        for (let index = start; index <= end; index++) visiblePages.add(index);
+    }
+
+    let previousIndex = -1;
+    [...visiblePages].sort((a, b) => a - b).forEach(index => {
+        if (previousIndex >= 0 && index - previousIndex > 1) {
+            const ellipsis = document.createElement('span');
+            ellipsis.className = 'px-1 py-2 text-slate-500 select-none';
+            ellipsis.textContent = '...';
+            container.append(ellipsis);
+        }
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = String(index + 1);
+        button.setAttribute('aria-label', `Go to page ${index + 1}`);
+        if (index === activePage) button.setAttribute('aria-current', 'page');
+        button.disabled = index === activePage;
+        button.className = index === activePage
+            ? 'min-w-9 px-3 py-2 rounded-lg bg-purple-600 text-white font-semibold text-sm cursor-default'
+            : 'min-w-9 px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-purple-50 text-sm';
+        button.addEventListener('click', () => {
+            if (selectedAccountId && index !== currentPage) fetchHistory(selectedAccountId, index);
+        });
+        container.append(button);
+        previousIndex = index;
+    });
+}
+
 function updatePagination(page) {
     const previous = document.getElementById('previousPage');
     const next = document.getElementById('nextPage');
     previous.disabled = page.first;
     next.disabled = page.last || page.totalPages === 0;
+    renderPageNumbers(page);
     document.getElementById('pageDisplay').textContent =
         `หน้า ${page.totalPages === 0 ? 0 : page.number + 1} / ${page.totalPages}`;
     document.getElementById('totalElementsDisplay').textContent =
