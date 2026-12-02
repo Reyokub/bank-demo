@@ -1,108 +1,174 @@
 const GET_ALL_ACC_URL = '/controller/accounts/getUserAll';
-const GET_ID_ACC_URL = '/controller/accounts/getUserId'; 
 const BASE_TX = '/controller/transaction';
+const PAGE_SIZE = 25;
 
 let allAccounts = [];
+let selectedAccountId = null;
+let currentPage = 0;
+let latestBalance = null;
+let historyRequestId = 0;
 
-document.addEventListener('DOMContentLoaded', loadTop5);
+document.addEventListener('DOMContentLoaded', () => {
+    loadTop5();
+    document.getElementById('previousPage').addEventListener('click', () => {
+        if (currentPage > 0 && selectedAccountId) fetchHistory(selectedAccountId, currentPage - 1);
+    });
+    document.getElementById('nextPage').addEventListener('click', () => {
+        if (selectedAccountId) fetchHistory(selectedAccountId, currentPage + 1);
+    });
+});
+
+function accountIdOf(account) {
+    return account.accountId || account.id || account.accUuid || '';
+}
 
 async function loadTop5() {
+    const container = document.getElementById('top5List');
     try {
         const res = await fetch(GET_ALL_ACC_URL);
-        
         if (!res.ok) throw new Error('ไม่สามารถดึงข้อมูลบัญชีได้');
         allAccounts = await res.json();
-        
+
         const top5 = allAccounts.slice(0, 5);
-        const container = document.getElementById('top5List');
-        container.innerHTML = '';
-
-        if (top5.length === 0) { 
-            container.innerHTML = '<span class="text-slate-400">ยังไม่มีบัญชีในระบบ</span>'; 
-            return; 
+        container.replaceChildren();
+        if (top5.length === 0) {
+            container.textContent = 'ยังไม่มีบัญชีในระบบ';
+            return;
         }
-        
-        top5.forEach(acc => {
-            const id = acc.accountId || acc.id || acc.accUuid;
-            
-            container.innerHTML += `
-                <button onclick="selectAndFetch('${id}')" 
-                    class="bg-white hover:bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1.5 rounded-lg transition font-medium shadow-sm flex items-center gap-1.5">
-                    <span>👤 <strong>${acc.name}</strong></span>
-                    <span class="text-slate-400 font-mono text-xs">(${id.substring(0, 6)}...)</span>
-                </button>
-            `;
-        });
 
-    } catch (err) { 
-        document.getElementById('top5List').innerHTML = '❌ โหลดไม่สำเร็จ: ' + err.message; 
+        top5.forEach(account => {
+            const id = accountIdOf(account);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'bg-white hover:bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1.5 rounded-lg transition font-medium shadow-sm flex items-center gap-1.5';
+            button.addEventListener('click', () => selectAndFetch(id));
+
+            const name = document.createElement('strong');
+            name.textContent = account.name || '';
+            const label = document.createElement('span');
+            label.append('👤 ', name);
+            const shortId = document.createElement('span');
+            shortId.className = 'text-slate-400 font-mono text-xs';
+            shortId.textContent = `(${id.substring(0, 6)}...)`;
+            button.append(label, shortId);
+            container.append(button);
+        });
+    } catch (err) {
+        container.textContent = `❌ โหลดไม่สำเร็จ: ${err.message}`;
     }
 }
 
 function selectAndFetch(id) {
     document.getElementById('searchKeyword').value = id;
-    fetchHistory(id);
+    latestBalance = null;
+    fetchHistory(id, 0);
 }
 
 function searchAccount() {
-    const kw = document.getElementById('searchKeyword').value.trim();
-    if(!kw) return alert('กรุณากรอกรหัส UUID หรือชื่อที่ต้องการค้นหา');
-    const found = allAccounts.find(a => a.name.includes(kw) || (a.accountId||a.id||a.accUuid) === kw);
-    if(found) fetchHistory(found.accountId || found.id || found.accUuid);
-    else fetchHistory(kw);
+    const keyword = document.getElementById('searchKeyword').value.trim();
+    if (!keyword) return alert('กรุณากรอกรหัส UUID หรือชื่อที่ต้องการค้นหา');
+
+    const found = allAccounts.find(account =>
+        String(account.name || '').includes(keyword) || accountIdOf(account) === keyword
+    );
+    const id = found ? accountIdOf(found) : keyword;
+    latestBalance = null;
+    fetchHistory(id, 0);
 }
 
-async function fetchHistory(id) {
+function setTableMessage(message, className = 'py-6 text-center text-slate-400') {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 4;
+    cell.className = className;
+    cell.textContent = message;
+    row.append(cell);
+    document.getElementById('historyTable').replaceChildren(row);
+}
+
+function updatePagination(page) {
+    const previous = document.getElementById('previousPage');
+    const next = document.getElementById('nextPage');
+    previous.disabled = page.first;
+    next.disabled = page.last || page.totalPages === 0;
+    document.getElementById('pageDisplay').textContent =
+        `หน้า ${page.totalPages === 0 ? 0 : page.number + 1} / ${page.totalPages}`;
+    document.getElementById('totalElementsDisplay').textContent =
+        `ธุรกรรมทั้งหมด ${Number(page.totalElements || 0).toLocaleString('th-TH')} รายการ`;
+}
+
+async function fetchHistory(id, page = 0) {
+    const requestId = ++historyRequestId;
+    selectedAccountId = id;
+    currentPage = page;
     document.getElementById('historyBox').classList.remove('hidden');
     document.getElementById('currentIdDisplay').textContent = id;
-
-    document.getElementById('currentBalDisplay').textContent = 'Loading...'; 
-    
-    const tbody = document.getElementById('historyTable');
-    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">⏳ กำลังดึงประวัติธุรกรรม...</td></tr>';
+    document.getElementById('currentBalDisplay').textContent = latestBalance === null
+        ? 'กำลังโหลด...' : `${Number(latestBalance).toLocaleString('th-TH', { minimumFractionDigits: 2 })} ฿`;
+    setTableMessage('⏳ กำลังดึงประวัติธุรกรรม...');
+    document.getElementById('previousPage').disabled = true;
+    document.getElementById('nextPage').disabled = true;
 
     try {
-        const res = await fetch(`${BASE_TX}/${id}/gethistory`);
-        if (!res.ok) {
-            document.getElementById('currentBalDisplay').textContent = 'ไม่เจอประวัติ หรือ ไม่มีข้อมูลในระบบ';
-            tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">ไม่พบประวัติการฝาก-ถอน</td></tr>';
+        const url = `${BASE_TX}/${encodeURIComponent(id)}/gethistory?page=${page}&size=${PAGE_SIZE}`;
+        const res = await fetch(url);
+        if (requestId !== historyRequestId) return;
+        if (!res.ok) throw new Error('ไม่พบประวัติ หรือไม่สามารถโหลดข้อมูลได้');
+
+        const data = await res.json();
+        if (requestId !== historyRequestId) return;
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            throw new Error('API response format mismatch: expected a Spring Page object.');
+        }
+        if (!Array.isArray(data.content)) {
+            throw new Error('API response format mismatch: expected data.content to be an array.');
+        }
+        const content = data.content;
+        currentPage = Number(data.number ?? page);
+
+        if (currentPage === 0 && content.length > 0) {
+            latestBalance = content[0].balanceAfter;
+        }
+        document.getElementById('currentBalDisplay').textContent = latestBalance === null
+            ? '0.00 ฿' : `${Number(latestBalance).toLocaleString('th-TH', { minimumFractionDigits: 2 })} ฿`;
+
+        updatePagination(data);
+        if (content.length === 0) {
+            setTableMessage('ไม่พบประวัติการฝาก-ถอน');
             return;
         }
 
-        const list = await res.json();
-        tbody.innerHTML = '';
+        const tbody = document.getElementById('historyTable');
+        tbody.replaceChildren();
+        content.forEach((tx, index) => {
+            const rawType = String(tx.types || '').toUpperCase();
+            const isDeposit = rawType === 'DEPOSIT';
+            const row = document.createElement('tr');
+            row.className = 'hover:bg-slate-50';
 
-        if (list.length === 0) {
-            document.getElementById('currentBalDisplay').textContent = '0.00 ฿';
-            tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">ไม่พบประวัติการฝาก-ถอน</td></tr>';
-            return;
-        }
-
-        list.sort((a, b) => new Date(a.createAt || 0) - new Date(b.createAt || 0));
-        
-        const lastBal = list[list.length - 1].balanceAfter;
-        document.getElementById('currentBalDisplay').textContent = `${Number(lastBal).toLocaleString('th-TH', {minimumFractionDigits:2})} ฿`;
-
-list.forEach((tx, i) => {
-            const rawType = String(tx.types || tx.type || '').toUpperCase();
-            
-            const isDep = rawType === 'DEPOSIT';
-
-            const badge = isDep ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300';
-            const color = isDep ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold';
-            const sign = isDep ? '+' : '-';
-            const text = isDep ? '🟢 ฝากเงิน' : '🔴 ถอนเงิน';
-
-            tbody.innerHTML += `
-                <tr class="hover:bg-slate-50">
-                    <td class="py-3 px-4 font-mono text-slate-400">${i+1}</td>
-                    <td class="py-3 px-4"><span class="px-3 py-1 rounded-full text-xs border ${badge}">${text}</span></td>
-                    <td class="py-3 px-4 text-right ${color}">${sign}${Number(tx.amount).toLocaleString('th-TH', {minimumFractionDigits:2})}</td>
-                    <td class="py-3 px-4 text-right font-bold text-slate-700">${Number(tx.balanceAfter).toLocaleString('th-TH', {minimumFractionDigits:2})}</td>
-                </tr>
-            `;
+            const numberCell = document.createElement('td');
+            numberCell.className = 'py-3 px-4 font-mono text-slate-400';
+            numberCell.textContent = String(currentPage * PAGE_SIZE + index + 1);
+            const typeCell = document.createElement('td');
+            typeCell.className = 'py-3 px-4';
+            const badge = document.createElement('span');
+            badge.className = `px-3 py-1 rounded-full text-xs border ${isDeposit ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300'}`;
+            badge.textContent = isDeposit ? '🟢 ฝากเงิน' : '🔴 ถอนเงิน';
+            typeCell.append(badge);
+            const amountCell = document.createElement('td');
+            amountCell.className = `py-3 px-4 text-right ${isDeposit ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}`;
+            const amount = Number(tx.amount);
+            amountCell.textContent = `${isDeposit ? '+' : '-'}${Number.isFinite(amount) ? amount.toLocaleString('th-TH', { minimumFractionDigits: 2 }) : '0.00'}`;
+            const balanceCell = document.createElement('td');
+            balanceCell.className = 'py-3 px-4 text-right font-bold text-slate-700';
+            const balance = Number(tx.balanceAfter);
+            balanceCell.textContent = Number.isFinite(balance) ? balance.toLocaleString('th-TH', { minimumFractionDigits: 2 }) : '0.00';
+            row.append(numberCell, typeCell, amountCell, balanceCell);
+            tbody.append(row);
         });
-    } catch(err) {
-        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-rose-500">❌ ${err.message}</td></tr>`;
+    } catch (err) {
+        if (requestId !== historyRequestId) return;
+        document.getElementById('currentBalDisplay').textContent = 'ไม่พบประวัติ หรือโหลดข้อมูลไม่สำเร็จ';
+        setTableMessage(`❌ ${err.message}`, 'py-6 text-center text-rose-500');
     }
 }

@@ -1,8 +1,9 @@
 package com.bank.bank_demo.repository;
 
-import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -13,7 +14,10 @@ import com.bank.bank_demo.Model.Transaction;
 
 @Repository
 public interface transaction_rp extends JpaRepository<Transaction, UUID> {
-    List<Transaction> findByAccount_AccountIdOrderByTimestampAsc(UUID accountId);
+    Page<Transaction> findByAccount_AccountIdOrderByTimestampDesc(
+        UUID accountId,
+        Pageable pageable
+    );
     @Modifying
     @Query("DELETE FROM Transaction t WHERE t.account.accountId = :accountId")
     void deleteByAccountId(@Param("accountId") UUID accountId);

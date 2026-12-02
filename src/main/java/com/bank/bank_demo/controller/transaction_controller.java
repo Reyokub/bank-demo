@@ -1,18 +1,22 @@
 package com.bank.bank_demo.controller;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.bank.bank_demo.DTO.TransactionHistoryDTO;
 import com.bank.bank_demo.Model.Transaction;
 import com.bank.bank_demo.service.transaction_service;
 
@@ -42,7 +46,29 @@ public class transaction_controller {
     }
 
     @GetMapping("/{id}/gethistory")
-    public ResponseEntity<List<Transaction>> getHitory(@PathVariable UUID id){
-        return ResponseEntity.ok(transaction_service.getHistory(id));
+    public ResponseEntity<Page<TransactionHistoryDTO>> getHistory(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size
+            ) {
+                // Keep the history response bounded to at most 25 records.
+                int pageSize = Math.min(Math.max(size, 1), 25);
+                Pageable pageable = PageRequest.of(
+                    Math.max(page, 0),
+                    pageSize
+                );
+                long serviceStartTime = System.nanoTime();
+                Page<TransactionHistoryDTO> history = transaction_service.getHistory(id, pageable);
+                long serviceElapsedNanos = System.nanoTime() - serviceStartTime;
+
+                System.out.println("Get Transaction History Debug - Account ID: " + id);
+                System.out.println("Get Transaction History Debug - Request page: " + page + ", size: " + size);
+                System.out.println("Get Transaction History Debug - pageSize: " + pageSize);
+                System.out.println("Get Transaction History Debug - Records: " + history.getNumberOfElements());
+                System.out.println("Get Transaction History Debug - totalElements: " + history.getTotalElements());
+                System.out.println("Get Transaction History Debug - totalPages: " + history.getTotalPages());
+                System.out.println("Get Transaction History Debug - Service time (ns): " + serviceElapsedNanos);
+
+                return ResponseEntity.ok(history);
     }
 }

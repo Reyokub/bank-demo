@@ -1,11 +1,13 @@
 package com.bank.bank_demo.service;
 
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import com.bank.bank_demo.DTO.TransactionHistoryDTO;
 import com.bank.bank_demo.Model.Account;
 import com.bank.bank_demo.Model.Transaction;
 import com.bank.bank_demo.repository.account_rp;
@@ -59,9 +61,30 @@ public class transaction_service {
             .orElseThrow(() -> new RuntimeException("Not Found Id" + accUuid));
         return account.getBalanceAmount();
     }
-    public List<Transaction> getHistory(UUID accUuid){
+
+    public Page<TransactionHistoryDTO> getHistory(
+        UUID accUuid,
+        Pageable pageable
+    ) {
+
         account_rp.findById(accUuid)
-            .orElseThrow(() -> new RuntimeException("Not Found Id" + accUuid));
-        return transaction_rp.findByAccount_AccountIdOrderByTimestampAsc(accUuid);
+            .orElseThrow(() ->
+                new RuntimeException("Not Found Id " + accUuid)
+            );
+
+        Page<Transaction> transactions =
+            transaction_rp.findByAccount_AccountIdOrderByTimestampDesc(
+                accUuid, pageable
+            );
+
+        return transactions.map(t ->
+            new TransactionHistoryDTO(
+                t.getTransactionId(),
+                t.getAmount(),
+                t.getBalanceAfter(),
+                t.getTimestamp(),
+                t.getTypes()
+            )
+        );
     }
 }
