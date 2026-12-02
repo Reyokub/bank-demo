@@ -1,5 +1,6 @@
 package com.bank.bank_demo.repository;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -16,6 +17,12 @@ import com.bank.bank_demo.Model.Transaction;
 public interface transaction_rp extends JpaRepository<Transaction, UUID> {
     Page<Transaction> findByAccount_AccountIdOrderByTimestampDesc(
         UUID accountId,
+        Pageable pageable
+    );
+    Page<Transaction> findByAccount_AccountIdAndTimestampGreaterThanEqualAndTimestampLessThanOrderByTimestampDesc(
+        UUID accountId,
+        LocalDateTime startDate,
+        LocalDateTime endDate,
         Pageable pageable
     );
     @Modifying

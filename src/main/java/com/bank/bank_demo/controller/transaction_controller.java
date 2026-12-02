@@ -48,22 +48,37 @@ public class transaction_controller {
     @GetMapping("/{id}/gethistory")
     public ResponseEntity<Page<TransactionHistoryDTO>> getHistory(
             @PathVariable UUID id,
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer year,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size
             ) {
-                // Keep the history response bounded to at most 25 records.
-                int pageSize = Math.min(Math.max(size, 1), 25);
+                if ((month == null) != (year == null)) {
+                    throw new IllegalArgumentException("month and year must be provided together");
+                }
+                if (month != null && (month < 1 || month > 12)) {
+                    throw new IllegalArgumentException("month must be between 1 and 12");
+                }
+                if (year != null && year < 1) {
+                    throw new IllegalArgumentException("year must be a positive AD year");
+                }
+                if (page < 0) {
+                    throw new IllegalArgumentException("page must not be negative");
+                }
+                if (size < 1 || size > 25) {
+                    throw new IllegalArgumentException("size must be between 1 and 25");
+                }
                 Pageable pageable = PageRequest.of(
-                    Math.max(page, 0),
-                    pageSize
+                    page,
+                    size
                 );
                 long serviceStartTime = System.nanoTime();
-                Page<TransactionHistoryDTO> history = transaction_service.getHistory(id, pageable);
+                Page<TransactionHistoryDTO> history = transaction_service.getHistory(id, pageable, month, year);
                 long serviceElapsedNanos = System.nanoTime() - serviceStartTime;
 
                 System.out.println("Get Transaction History Debug - Account ID: " + id);
                 System.out.println("Get Transaction History Debug - Request page: " + page + ", size: " + size);
-                System.out.println("Get Transaction History Debug - pageSize: " + pageSize);
+                System.out.println("Get Transaction History Debug - pageSize: " + size);
                 System.out.println("Get Transaction History Debug - Records: " + history.getNumberOfElements());
                 System.out.println("Get Transaction History Debug - totalElements: " + history.getTotalElements());
                 System.out.println("Get Transaction History Debug - totalPages: " + history.getTotalPages());

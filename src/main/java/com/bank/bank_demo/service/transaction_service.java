@@ -1,5 +1,7 @@
 package com.bank.bank_demo.service;
 
+import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,16 +68,38 @@ public class transaction_service {
         UUID accUuid,
         Pageable pageable
     ) {
+        return getHistory(accUuid, pageable, null, null);
+    }
+
+    public Page<TransactionHistoryDTO> getHistory(
+        UUID accUuid,
+        Pageable pageable,
+        Integer month,
+        Integer year
+    ) {
+        if ((month == null) != (year == null)) {
+            throw new IllegalArgumentException("month and year must be provided together");
+        }
 
         account_rp.findById(accUuid)
             .orElseThrow(() ->
                 new RuntimeException("Not Found Id " + accUuid)
             );
 
-        Page<Transaction> transactions =
-            transaction_rp.findByAccount_AccountIdOrderByTimestampDesc(
+        Page<Transaction> transactions;
+        if (month == null) {
+            transactions = transaction_rp.findByAccount_AccountIdOrderByTimestampDesc(
                 accUuid, pageable
             );
+        } else {
+            YearMonth selectedMonth = YearMonth.of(year, month);
+            LocalDateTime startDate = selectedMonth.atDay(1).atStartOfDay();
+            LocalDateTime endDate = selectedMonth.plusMonths(1).atDay(1).atStartOfDay();
+            transactions = transaction_rp
+                .findByAccount_AccountIdAndTimestampGreaterThanEqualAndTimestampLessThanOrderByTimestampDesc(
+                    accUuid, startDate, endDate, pageable
+                );
+        }
 
         return transactions.map(t ->
             new TransactionHistoryDTO(
