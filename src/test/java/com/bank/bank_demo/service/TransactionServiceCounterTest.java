@@ -1,15 +1,25 @@
 package com.bank.bank_demo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
+import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,11 +50,12 @@ class TransactionServiceCounterTest {
         UUID accountId = UUID.randomUUID();
         Account account = accountWithBalance(100.0);
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+        when(accountRepository.allocateNextTransactionSequence(accountId.toString())).thenReturn(1L);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         transactionService.deposit(accountId, 25.0);
 
-        verify(accountRepository).incrementTransactionCount(accountId.toString());
+        verify(accountRepository).allocateNextTransactionSequence(accountId.toString());
     }
 
     @Test
@@ -52,11 +63,12 @@ class TransactionServiceCounterTest {
         UUID accountId = UUID.randomUUID();
         Account account = accountWithBalance(100.0);
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+        when(accountRepository.allocateNextTransactionSequence(accountId.toString())).thenReturn(1L);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         transactionService.withdraw(accountId, 25.0);
 
-        verify(accountRepository).incrementTransactionCount(accountId.toString());
+        verify(accountRepository).allocateNextTransactionSequence(accountId.toString());
     }
 
     @Test
@@ -129,6 +141,62 @@ class TransactionServiceCounterTest {
     @Test
     void page400018UsesReverseDeferredQuery() {
         assertPageDirection(400_018, true, 10_000_532L, 10_000_450L, 25, 57L);
+    }
+
+    @Test
+    void concurrentDepositsReceiveDistinctPerAccountSequences() throws Exception {
+        UUID accountId = UUID.randomUUID();
+        Account account = accountWithBalance(1_000.0);
+        AtomicLong allocator = new AtomicLong();
+        Set<Long> assignedSequences = new ConcurrentSkipListSet<>();
+        when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+        when(accountRepository.allocateNextTransactionSequence(accountId.toString()))
+                .thenAnswer(invocation -> allocator.incrementAndGet());
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> {
+            Transaction transaction = invocation.getArgument(0);
+            assignedSequences.add(transaction.getAccountSequence());
+            return transaction;
+        });
+
+        int concurrentRequests = 24;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<?>> calls = new java.util.ArrayList<>();
+            for (int i = 0; i < concurrentRequests; i++) {
+                calls.add(executor.submit(() -> {
+                    start.await();
+                    transactionService.deposit(accountId, 1.0);
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> call : calls) call.get();
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertEquals(concurrentRequests, assignedSequences.size());
+        assertEquals(1L, assignedSequences.iterator().next());
+        assertEquals((long) concurrentRequests, assignedSequences.stream().mapToLong(Long::longValue).max().orElseThrow());
+        verify(accountRepository, org.mockito.Mockito.times(concurrentRequests))
+                .allocateNextTransactionSequence(accountId.toString());
+    }
+
+    @Test
+    void transactionInsertFailurePropagatesAndIsInsideRollbackBoundary() {
+        UUID accountId = UUID.randomUUID();
+        when(accountRepository.findById(accountId)).thenReturn(Optional.of(accountWithBalance(100.0)));
+        when(accountRepository.allocateNextTransactionSequence(accountId.toString())).thenReturn(1L);
+        when(transactionRepository.save(any(Transaction.class))).thenThrow(new IllegalStateException("insert failed"));
+
+        assertThrows(IllegalStateException.class, () -> transactionService.deposit(accountId, 5.0));
+        assertTrue(java.util.Arrays.stream(transaction_service.class.getDeclaredMethods())
+                .filter(method -> method.getName().equals("deposit"))
+                .findFirst().orElseThrow().isAnnotationPresent(jakarta.transaction.Transactional.class));
+        var order = inOrder(accountRepository, transactionRepository);
+        order.verify(accountRepository).allocateNextTransactionSequence(accountId.toString());
+        order.verify(transactionRepository).save(any(Transaction.class));
     }
 
     private void assertPageDirection(int pageNumber, boolean fromEnd, long total,

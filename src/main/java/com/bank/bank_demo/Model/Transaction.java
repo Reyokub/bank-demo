@@ -46,6 +46,10 @@ public class Transaction {
     @Column(name= "timestamp", nullable=false)
     private LocalDateTime timestamp;
 
+    @JsonIgnore
+    @Column(name = "account_sequence")
+    private Long accountSequence;
+
     public Transaction(){}
 
     public UUID getTransactionId(){ return transactionId; }
@@ -67,5 +71,8 @@ public class Transaction {
 
     public LocalDateTime getTimestamp() { return timestamp; }
     public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
+
+    public Long getAccountSequence() { return accountSequence; }
+    public void setAccountSequence(Long accountSequence) { this.accountSequence = accountSequence; }
 
 }

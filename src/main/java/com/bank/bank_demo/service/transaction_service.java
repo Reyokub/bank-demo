@@ -29,21 +29,22 @@ public class transaction_service {
     @Transactional
     public Transaction deposit(UUID accUuid, Double amount) {
         Account account = account_rp.findById(accUuid).orElseThrow();
-        LocalDateTime transactionTime = LocalDateTime.now();
         double newBalance = account.getBalanceAmount() + amount;
         account.setBalanceAmount(newBalance);
-        account.setLastTransactionAt(transactionTime);
         account_rp.save(account);
+        Long sequence = account_rp.allocateNextTransactionSequence(accUuid.toString());
+        account = account_rp.findById(accUuid).orElseThrow();
+        LocalDateTime transactionTime = LocalDateTime.now();
+        account.setLastTransactionAt(transactionTime);
         Transaction txt = new Transaction();
         txt.setAccount(account);
         txt.setTypes("DEPOSIT");
         txt.setAmount(amount);
         txt.setBalanceAfter(newBalance);
         txt.setTimestamp(transactionTime);
+        txt.setAccountSequence(sequence);
 
-        Transaction saved = transaction_rp.save(txt);
-        account_rp.incrementTransactionCount(accUuid.toString());
-        return saved;
+        return transaction_rp.save(txt);
     }
 
     @Transactional
@@ -54,10 +55,12 @@ public class transaction_service {
                     "ยอดเงินในบัญชีไม่เพียงพอ ยอดเงิน : " + account.getBalanceAmount() + "บาท");
         }
         double newBalance = account.getBalanceAmount() - amount;
-        LocalDateTime transactionTime = LocalDateTime.now();
         account.setBalanceAmount(newBalance);
-        account.setLastTransactionAt(transactionTime);
         account_rp.save(account);
+        Long sequence = account_rp.allocateNextTransactionSequence(accUuid.toString());
+        account = account_rp.findById(accUuid).orElseThrow();
+        LocalDateTime transactionTime = LocalDateTime.now();
+        account.setLastTransactionAt(transactionTime);
 
         Transaction txt = new Transaction();
         txt.setAccount(account);
@@ -65,10 +68,9 @@ public class transaction_service {
         txt.setAmount(amount);
         txt.setBalanceAfter(newBalance);
         txt.setTimestamp(transactionTime);
+        txt.setAccountSequence(sequence);
 
-        Transaction saved = transaction_rp.save(txt);
-        account_rp.incrementTransactionCount(accUuid.toString());
-        return saved;
+        return transaction_rp.save(txt);
     }
 
     public Double getBalance(UUID accUuid) {

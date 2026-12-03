@@ -18,8 +18,18 @@ public interface account_rp extends JpaRepository<Account, UUID>{
     List<Account> findRecentTransactionAccounts(Pageable pageable);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query(value = "UPDATE account_profile SET transaction_count = transaction_count + 1 WHERE transaction_id = UUID_TO_BIN(:accountId)", nativeQuery = true)
-    int incrementTransactionCount(@Param("accountId") String accountId);
+    @Query(value = "UPDATE account_profile SET transaction_count = LAST_INSERT_ID(transaction_count + 1) WHERE transaction_id = UUID_TO_BIN(:accountId)", nativeQuery = true)
+    int advanceTransactionSequence(@Param("accountId") String accountId);
+
+    @Query(value = "SELECT LAST_INSERT_ID()", nativeQuery = true)
+    Long getAllocatedTransactionSequence();
+
+    default Long allocateNextTransactionSequence(String accountId) {
+        if (advanceTransactionSequence(accountId) != 1) {
+            throw new IllegalStateException("Account not found while allocating transaction sequence");
+        }
+        return getAllocatedTransactionSequence();
+    }
 
     boolean existsByName(String name);
     
