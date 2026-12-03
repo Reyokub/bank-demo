@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
@@ -26,7 +27,7 @@ public class transaction_service {
     account_rp account_rp;
 
     @Transactional
-    public Transaction deposit(UUID accUuid, Double amount){
+    public Transaction deposit(UUID accUuid, Double amount) {
         Account account = account_rp.findById(accUuid).orElseThrow();
         double newBalance = account.getBalanceAmount() + amount;
         account.setBalanceAmount(newBalance);
@@ -41,12 +42,13 @@ public class transaction_service {
     }
 
     @Transactional
-    public Transaction withdraw(UUID accUuid, Double amount){
+    public Transaction withdraw(UUID accUuid, Double amount) {
         Account account = account_rp.findById(accUuid).orElseThrow();
-        if(account.getBalanceAmount() < amount){
-            throw new IllegalArgumentException("ยอดเงินในบัญชีไม่เพียงพอ ยอดเงิน : " + account.getBalanceAmount() + "บาท");
+        if (account.getBalanceAmount() < amount) {
+            throw new IllegalArgumentException(
+                    "ยอดเงินในบัญชีไม่เพียงพอ ยอดเงิน : " + account.getBalanceAmount() + "บาท");
         }
-        double newBalance= account.getBalanceAmount() - amount;
+        double newBalance = account.getBalanceAmount() - amount;
         account.setBalanceAmount(newBalance);
         account_rp.save(account);
 
@@ -58,57 +60,60 @@ public class transaction_service {
 
         return transaction_rp.save(txt);
     }
-    public Double getBalance(UUID accUuid){
+
+    public Double getBalance(UUID accUuid) {
         Account account = account_rp.findById(accUuid)
-            .orElseThrow(() -> new RuntimeException("Not Found Id" + accUuid));
+                .orElseThrow(() -> new RuntimeException("Not Found Id" + accUuid));
         return account.getBalanceAmount();
     }
 
     public Page<TransactionHistoryDTO> getHistory(
-        UUID accUuid,
-        Pageable pageable
-    ) {
+            UUID accUuid,
+            Pageable pageable) {
         return getHistory(accUuid, pageable, null, null);
     }
 
     public Page<TransactionHistoryDTO> getHistory(
-        UUID accUuid,
-        Pageable pageable,
-        Integer month,
-        Integer year
-    ) {
+            UUID accUuid,
+            Pageable pageable,
+            Integer month,
+            Integer year) {
         if ((month == null) != (year == null)) {
             throw new IllegalArgumentException("month and year must be provided together");
         }
 
         account_rp.findById(accUuid)
-            .orElseThrow(() ->
-                new RuntimeException("Not Found Id " + accUuid)
-            );
+                .orElseThrow(() -> new RuntimeException("Not Found Id " + accUuid));
 
         Page<Transaction> transactions;
+
         if (month == null) {
-            transactions = transaction_rp.findByAccount_AccountIdOrderByTimestampDesc(
-                accUuid, pageable
-            );
+            long offset = pageable.getOffset();
+            int limit = pageable.getPageSize();
+
+            var content = transaction_rp.findTransactionHistoryDeferred(
+                    accUuid.toString(),
+                    limit,
+                    offset);
+            long total = transaction_rp.countTransactionHistoryByAccount(accUuid.toString());
+            transactions = new PageImpl<>(content, pageable, total);
+
         } else {
             YearMonth selectedMonth = YearMonth.of(year, month);
             LocalDateTime startDate = selectedMonth.atDay(1).atStartOfDay();
             LocalDateTime endDate = selectedMonth.plusMonths(1).atDay(1).atStartOfDay();
+
             transactions = transaction_rp
-                .findByAccount_AccountIdAndTimestampGreaterThanEqualAndTimestampLessThanOrderByTimestampDesc(
-                    accUuid, startDate, endDate, pageable
-                );
+                    .findByAccount_AccountIdAndTimestampGreaterThanEqualAndTimestampLessThanOrderByTimestampDesc(
+                            accUuid, startDate, endDate, pageable);
         }
 
-        return transactions.map(t ->
-            new TransactionHistoryDTO(
+        return transactions.map(t -> new TransactionHistoryDTO(
                 t.getTransactionId(),
                 t.getAmount(),
                 t.getBalanceAfter(),
                 t.getTimestamp(),
-                t.getTypes()
-            )
-        );
+                t.getTypes()));
     }
+
 }
