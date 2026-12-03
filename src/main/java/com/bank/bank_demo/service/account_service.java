@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import com.bank.bank_demo.Model.Account;
@@ -31,6 +32,9 @@ public class account_service {
     }
     public List<Account> getAllAccount(){
         return account_rp.findAll();
+    }
+    public List<Account> getFiveAccountsWithLatestTransactions(){
+        return transaction_rp.findAccountsByLatestTransaction(PageRequest.of(0, 5));
     }
     public Account getAccountId(UUID id){
         return account_rp.findById(id).orElseThrow();

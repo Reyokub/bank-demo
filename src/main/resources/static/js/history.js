@@ -1,4 +1,5 @@
 const GET_ALL_ACC_URL = '/controller/accounts/getUserAll';
+const RECENT_TX_ACCOUNTS_URL = '/controller/accounts/getRecentTransactionAccounts';
 const BASE_TX = '/controller/transaction';
 const PAGE_SIZE = 25;
 
@@ -79,11 +80,13 @@ function clearMonthFilter() {
 async function loadTop5() {
     const container = document.getElementById('top5List');
     try {
-        const res = await fetch(GET_ALL_ACC_URL);
-        if (!res.ok) throw new Error('ไม่สามารถดึงข้อมูลบัญชีได้');
-        allAccounts = await res.json();
-
-        const top5 = allAccounts.slice(0, 5);
+        const [accountsRes, recentAccountsRes] = await Promise.all([
+            fetch(GET_ALL_ACC_URL),
+            fetch(RECENT_TX_ACCOUNTS_URL)
+        ]);
+        if (!accountsRes.ok || !recentAccountsRes.ok) throw new Error('ไม่สามารถดึงข้อมูลบัญชีได้');
+        allAccounts = await accountsRes.json();
+        const top5 = await recentAccountsRes.json();
         container.replaceChildren();
         if (top5.length === 0) {
             container.textContent = 'ยังไม่มีบัญชีในระบบ';
@@ -257,15 +260,18 @@ async function fetchHistory(id, page = 0) {
 
         const tbody = document.getElementById('historyTable');
         tbody.replaceChildren();
-        content.forEach((tx, index) => {
+        content.forEach(tx => {
             const rawType = String(tx.types || '').toUpperCase();
             const isDeposit = rawType === 'DEPOSIT';
             const row = document.createElement('tr');
             row.className = 'hover:bg-slate-50';
 
-            const numberCell = document.createElement('td');
-            numberCell.className = 'py-3 px-4 font-mono text-slate-400';
-            numberCell.textContent = String(currentPage * PAGE_SIZE + index + 1);
+            const timestampCell = document.createElement('td');
+            timestampCell.className = 'py-3 px-4 font-mono text-slate-400';
+            const timestamp = tx.timestamp ? new Date(tx.timestamp) : null;
+            timestampCell.textContent = timestamp && !Number.isNaN(timestamp.getTime())
+                ? `${String(timestamp.getDate()).padStart(2, '0')}/${String(timestamp.getMonth() + 1).padStart(2, '0')}/${timestamp.getFullYear()} ${String(timestamp.getHours()).padStart(2, '0')}:${String(timestamp.getMinutes()).padStart(2, '0')}`
+                : '—';
             const typeCell = document.createElement('td');
             typeCell.className = 'py-3 px-4';
             const badge = document.createElement('span');
@@ -280,7 +286,7 @@ async function fetchHistory(id, page = 0) {
             balanceCell.className = 'py-3 px-4 text-right font-bold text-slate-700';
             const balance = Number(tx.balanceAfter);
             balanceCell.textContent = Number.isFinite(balance) ? balance.toLocaleString('th-TH', { minimumFractionDigits: 2 }) : '0.00';
-            row.append(numberCell, typeCell, amountCell, balanceCell);
+            row.append(timestampCell, typeCell, amountCell, balanceCell);
             tbody.append(row);
         });
     } catch (err) {

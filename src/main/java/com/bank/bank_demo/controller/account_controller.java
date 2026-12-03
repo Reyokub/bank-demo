@@ -36,6 +36,11 @@ public class account_controller {
         return ResponseEntity.ok(account_service.getAllAccount());
     }
 
+    @GetMapping("/getRecentTransactionAccounts")
+    public ResponseEntity<List<Account>> getRecentTransactionAccounts() {
+        return ResponseEntity.ok(account_service.getFiveAccountsWithLatestTransactions());
+    }
+
     @GetMapping("getUserId/{id}")
     public ResponseEntity<Account> getAccountId(@PathVariable UUID id){
         return ResponseEntity.ok(account_service.getAccountId(id));
