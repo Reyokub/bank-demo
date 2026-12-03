@@ -104,26 +104,6 @@ class TransactionServiceCounterTest {
     }
 
     @Test
-    void monthFilterLastPageUsesFilteredCountAndReverseQuery() {
-        UUID accountId = UUID.randomUUID();
-        Account account = accountWithBalance(0.0);
-        when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-        when(transactionRepository.countTransactionHistoryByAccountAndDate(eq(accountId.toString()), any(), any()))
-                .thenReturn(52L);
-        when(transactionRepository.findLastTransactionHistoryDeferredByDate(
-                eq(accountId.toString()), any(), any(), eq(2), eq(0L))).thenReturn(List.of());
-
-        var page = transactionService.getHistory(accountId, PageRequest.of(2, 25), 3, 2026);
-
-        assertEquals(52L, page.getTotalElements());
-        assertEquals(3, page.getTotalPages());
-        verify(transactionRepository).findLastTransactionHistoryDeferredByDate(
-                eq(accountId.toString()), any(), any(), eq(2), eq(0L));
-        verify(transactionRepository, never()).findTransactionHistoryDeferredByDate(
-                any(), any(), any(), any(Integer.class), any(Long.class));
-    }
-
-    @Test
     void firstPageUsesForwardDeferredQuery() {
         assertPageDirection(0, false, 10_000_532L, 0L, 25, 0L);
     }

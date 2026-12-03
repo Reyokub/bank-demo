@@ -1,7 +1,6 @@
 package com.bank.bank_demo.service;
 
 import java.time.LocalDateTime;
-import java.time.YearMonth;
 import java.util.UUID;
 import java.util.Optional;
 
@@ -92,62 +91,26 @@ public class transaction_service {
     public Page<TransactionHistoryDTO> getHistory(
             UUID accUuid,
             Pageable pageable) {
-        return getHistory(accUuid, pageable, null, null);
-    }
-
-    public Page<TransactionHistoryDTO> getHistory(
-            UUID accUuid,
-            Pageable pageable,
-            Integer month,
-            Integer year) {
         long serviceStartNanos = System.nanoTime();
-        if ((month == null) != (year == null)) {
-            throw new IllegalArgumentException("month and year must be provided together");
-        }
 
         long accountLookupStartNanos = System.nanoTime();
         Account account = account_rp.findById(accUuid)
                 .orElseThrow(() -> new RuntimeException("Not Found Id " + accUuid));
         long accountLookupElapsedNanos = System.nanoTime() - accountLookupStartNanos;
 
-        Page<Transaction> transactions;
-        long historyQueryElapsedNanos;
-        long countQueryElapsedNanos;
+        int limit = pageable.getPageSize();
+        long total = account.getTransactionCount();
+        PageWindow window = pageWindow(total, pageable);
 
-        if (month == null) {
-            int limit = pageable.getPageSize();
-            long total = account.getTransactionCount();
-            PageWindow window = pageWindow(total, pageable);
-
-            long historyQueryStartNanos = System.nanoTime();
-            var content = window.fromEnd()
-                    ? transaction_rp.findLastTransactionHistoryDeferred(
-                            accUuid.toString(), window.actualSize(), window.reverseOffset())
-                    : transaction_rp.findTransactionHistoryDeferred(
-                            accUuid.toString(), limit, window.forwardOffset());
-            historyQueryElapsedNanos = System.nanoTime() - historyQueryStartNanos;
-            countQueryElapsedNanos = 0;
-            transactions = new PageImpl<>(content, pageable, total);
-
-        } else {
-            YearMonth selectedMonth = YearMonth.of(year, month);
-            LocalDateTime startDate = selectedMonth.atDay(1).atStartOfDay();
-            LocalDateTime endDate = selectedMonth.plusMonths(1).atDay(1).atStartOfDay();
-
-            long countQueryStartNanos = System.nanoTime();
-            long total = transaction_rp.countTransactionHistoryByAccountAndDate(
-                    accUuid.toString(), startDate, endDate);
-            countQueryElapsedNanos = System.nanoTime() - countQueryStartNanos;
-            PageWindow window = pageWindow(total, pageable);
-            long historyQueryStartNanos = System.nanoTime();
-            var content = window.fromEnd()
-                    ? transaction_rp.findLastTransactionHistoryDeferredByDate(
-                            accUuid.toString(), startDate, endDate, window.actualSize(), window.reverseOffset())
-                    : transaction_rp.findTransactionHistoryDeferredByDate(
-                            accUuid.toString(), startDate, endDate, pageable.getPageSize(), window.forwardOffset());
-            historyQueryElapsedNanos = System.nanoTime() - historyQueryStartNanos;
-            transactions = new PageImpl<>(content, pageable, total);
-        }
+        long historyQueryStartNanos = System.nanoTime();
+        var content = window.fromEnd()
+                ? transaction_rp.findLastTransactionHistoryDeferred(
+                        accUuid.toString(), window.actualSize(), window.reverseOffset())
+                : transaction_rp.findTransactionHistoryDeferred(
+                        accUuid.toString(), limit, window.forwardOffset());
+        long historyQueryElapsedNanos = System.nanoTime() - historyQueryStartNanos;
+        long countQueryElapsedNanos = 0;
+        Page<Transaction> transactions = new PageImpl<>(content, pageable, total);
 
         Page<TransactionHistoryDTO> result = transactions.map(t -> new TransactionHistoryDTO(
                 t.getTransactionId(),

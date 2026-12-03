@@ -20,10 +20,10 @@ class Element {
 
 test('history pagination requests first, next, previous, last, and jump pages once', async () => {
     const ids = [
-        'applyMonthFilter', 'clearMonthFilter', 'firstPage', 'previousPage', 'nextPage', 'lastPage',
-        'goToPageForm', 'goToPage', 'goToPageButton', 'yearFilter', 'balanceDescription', 'top5List',
+        'firstPage', 'previousPage', 'nextPage', 'lastPage',
+        'goToPageForm', 'goToPage', 'goToPageButton', 'balanceDescription', 'top5List',
         'historyBox', 'currentIdDisplay', 'currentBalDisplay', 'historyTable', 'pageNumbers',
-        'pageDisplay', 'totalElementsDisplay', 'searchKeyword', 'monthFilter'
+        'pageDisplay', 'totalElementsDisplay', 'searchKeyword'
     ];
     const elements = Object.fromEntries(ids.map(id => [id, new Element(id)]));
     for (const id of ['previousPage', 'nextPage', 'firstPage', 'lastPage', 'goToPageButton']) {

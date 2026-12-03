@@ -48,20 +48,9 @@ public class transaction_controller {
     @GetMapping("/{id}/gethistory")
     public ResponseEntity<Page<TransactionHistoryDTO>> getHistory(
             @PathVariable UUID id,
-            @RequestParam(required = false) Integer month,
-            @RequestParam(required = false) Integer year,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size
             ) {
-                if ((month == null) != (year == null)) {
-                    throw new IllegalArgumentException("month and year must be provided together");
-                }
-                if (month != null && (month < 1 || month > 12)) {
-                    throw new IllegalArgumentException("month must be between 1 and 12");
-                }
-                if (year != null && year < 1) {
-                    throw new IllegalArgumentException("year must be a positive AD year");
-                }
                 if (page < 0) {
                     throw new IllegalArgumentException("page must not be negative");
                 }
@@ -73,7 +62,7 @@ public class transaction_controller {
                     size
                 );
                 long serviceStartTime = System.nanoTime();
-                Page<TransactionHistoryDTO> history = transaction_service.getHistory(id, pageable, month, year);
+                Page<TransactionHistoryDTO> history = transaction_service.getHistory(id, pageable);
                 long serviceElapsedNanos = System.nanoTime() - serviceStartTime;
 
                 System.out.println("Get Transaction History Debug - Account ID: " + id);

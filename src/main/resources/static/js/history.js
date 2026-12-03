@@ -9,24 +9,14 @@ let selectedAccountId = null;
 let currentPage = 0;
 let latestBalance = null;
 let historyRequestId = 0;
-let activeMonth = null;
-let activeYear = null;
 let totalPages = 0;
 let inFlightRequestKey = null;
 let loadedRequestKey = null;
 let transactionSearchMode = false;
 
-const MONTH_NAMES = [
-    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
-    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
-];
-
 document.addEventListener('DOMContentLoaded', () => {
     loadTop5();
-    populateYearFilter();
     updateBalanceDescription();
-    document.getElementById('applyMonthFilter').addEventListener('click', applyMonthFilter);
-    document.getElementById('clearMonthFilter').addEventListener('click', clearMonthFilter);
     document.getElementById('transactionSearchForm').addEventListener('submit', searchTransaction);
     document.getElementById('clearTransactionSearch').addEventListener('click', clearTransactionSearch);
     document.getElementById('firstPage').addEventListener('click', () => {
@@ -154,47 +144,9 @@ function accountIdOf(account) {
     return account.accountId || account.id || account.accUuid || '';
 }
 
-function populateYearFilter() {
-    const yearFilter = document.getElementById('yearFilter');
-    const currentYear = new Date().getFullYear();
-    for (let year = currentYear; year >= 1900; year--) {
-        const option = document.createElement('option');
-        option.value = String(year);
-        option.textContent = String(year);
-        yearFilter.append(option);
-    }
-}
-
 function updateBalanceDescription() {
     const description = document.getElementById('balanceDescription');
-    description.textContent = activeMonth === null
-        ? 'ยอดคงเหลือหลังธุรกรรมล่าสุดทั้งหมด'
-        : `ยอดคงเหลือหลังธุรกรรมล่าสุดในเดือน ${MONTH_NAMES[activeMonth - 1]} ${activeYear}`;
-}
-
-function applyMonthFilter() {
-    const monthValue = document.getElementById('monthFilter').value;
-    const yearValue = document.getElementById('yearFilter').value;
-    if (!monthValue || !yearValue) {
-        alert('กรุณาเลือกทั้งเดือนและปี ค.ศ.');
-        return;
-    }
-
-    activeMonth = Number(monthValue);
-    activeYear = Number(yearValue);
-    latestBalance = null;
-    updateBalanceDescription();
-    if (selectedAccountId) fetchHistory(selectedAccountId, 0);
-}
-
-function clearMonthFilter() {
-    document.getElementById('monthFilter').value = '';
-    document.getElementById('yearFilter').value = '';
-    activeMonth = null;
-    activeYear = null;
-    latestBalance = null;
-    updateBalanceDescription();
-    if (selectedAccountId) fetchHistory(selectedAccountId, 0);
+    description.textContent = 'ยอดคงเหลือล่าสุด';
 }
 
 async function loadTop5() {
@@ -338,7 +290,7 @@ function updatePagination(page) {
 }
 
 async function fetchHistory(id, page = 0) {
-    const requestKey = JSON.stringify([id, page, activeMonth, activeYear]);
+    const requestKey = JSON.stringify([id, page]);
     if (requestKey === inFlightRequestKey || requestKey === loadedRequestKey) return;
     const requestId = ++historyRequestId;
     document.getElementById('transactionSearchButton').disabled = false;
@@ -360,10 +312,6 @@ async function fetchHistory(id, page = 0) {
 
     try {
         const query = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
-        if (activeMonth !== null && activeYear !== null) {
-            query.set('month', String(activeMonth));
-            query.set('year', String(activeYear));
-        }
         const url = `${BASE_TX}/${encodeURIComponent(id)}/gethistory?${query.toString()}`;
         const res = await fetch(url);
         if (requestId !== historyRequestId) return;
@@ -388,7 +336,7 @@ async function fetchHistory(id, page = 0) {
             ? '0.00 ฿' : `${Number(latestBalance).toLocaleString('th-TH', { minimumFractionDigits: 2 })} ฿`;
 
         document.getElementById('currentBalDisplay').textContent = latestBalance === null
-            ? (activeMonth === null ? 'No transaction history' : 'No transactions in selected month')
+            ? 'No transaction history'
             : `${Number(latestBalance).toLocaleString('th-TH', { minimumFractionDigits: 2 })} ฿`;
         updatePagination(data);
         if (content.length === 0) {
