@@ -8,8 +8,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import com.bank.bank_demo.Model.Account;
-import com.bank.bank_demo.repository.account_rp;
 import com.bank.bank_demo.repository.transaction_rp;
+import com.bank.bank_demo.repository.account_rp;
 
 import jakarta.transaction.Transactional;
 
@@ -20,6 +20,7 @@ public class account_service {
 
     @Autowired
     transaction_rp transaction_rp;
+
     public Account createAccount(Account account){
         if(account_rp.existsByName(account.getName())){
             throw new IllegalArgumentException("ชื่อผู้ใช้ มีอยู่ในระบบแล้ว");
@@ -34,7 +35,17 @@ public class account_service {
         return account_rp.findAll();
     }
     public List<Account> getFiveAccountsWithLatestTransactions(){
-        return transaction_rp.findAccountsByLatestTransaction(PageRequest.of(0, 5));
+        long serviceStartNanos = System.nanoTime();
+        long repositoryStartNanos = System.nanoTime();
+        List<Account> accounts = account_rp.findRecentTransactionAccounts(PageRequest.of(0, 5));
+        long repositoryElapsedNanos = System.nanoTime() - repositoryStartNanos;
+        long serviceElapsedNanos = System.nanoTime() - serviceStartNanos;
+
+        System.out.printf("Performance getRecentTransactionAccounts repository.findRecentTransactionAccounts: %.3f ms%n",
+                repositoryElapsedNanos / 1_000_000.0);
+        System.out.printf("Performance getRecentTransactionAccounts service.total: %.3f ms%n",
+                serviceElapsedNanos / 1_000_000.0);
+        return accounts;
     }
     public Account getAccountId(UUID id){
         return account_rp.findById(id).orElseThrow();

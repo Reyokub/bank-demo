@@ -3,8 +3,6 @@ package com.bank.bank_demo.Model;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-import org.hibernate.annotations.CreationTimestamp;
-
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
@@ -45,7 +43,6 @@ public class Transaction {
     @Column(name = "balanceAfter", nullable=false)
     private Double balanceAfter;
 
-    @CreationTimestamp
     @Column(name= "timestamp", nullable=false)
     private LocalDateTime timestamp;
 

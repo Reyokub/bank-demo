@@ -4,6 +4,7 @@ package com.bank.bank_demo.Model;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.hibernate.annotations.CreationTimestamp;
 
 import jakarta.persistence.Column;
@@ -41,6 +42,14 @@ public class Account{
     @Column(name= "balance", nullable=false)
     private Double balanceAmount = 0.0;
 
+    @JsonIgnore
+    @Column(name = "last_transaction_at")
+    private LocalDateTime lastTransactionAt;
+
+    @JsonIgnore
+    @Column(name = "transaction_count", nullable = false)
+    private long transactionCount;
+
     @CreationTimestamp
     @Column(name= "createAt", nullable=false)
     private LocalDateTime createAt;
@@ -61,6 +70,12 @@ public class Account{
 
     public Double getBalanceAmount() { return balanceAmount; }
     public void setBalanceAmount(Double balanceAmount) { this.balanceAmount = balanceAmount; }
+
+    public LocalDateTime getLastTransactionAt() { return lastTransactionAt; }
+    public void setLastTransactionAt(LocalDateTime lastTransactionAt) { this.lastTransactionAt = lastTransactionAt; }
+
+    public long getTransactionCount() { return transactionCount; }
+    public void setTransactionCount(long transactionCount) { this.transactionCount = transactionCount; }
 
     public LocalDateTime getCreatedAt() { return createAt; }
     public void setCreatedAt(LocalDateTime createAt) { this.createAt = createAt; }

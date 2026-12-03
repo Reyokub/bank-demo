@@ -29,16 +29,21 @@ public class transaction_service {
     @Transactional
     public Transaction deposit(UUID accUuid, Double amount) {
         Account account = account_rp.findById(accUuid).orElseThrow();
+        LocalDateTime transactionTime = LocalDateTime.now();
         double newBalance = account.getBalanceAmount() + amount;
         account.setBalanceAmount(newBalance);
+        account.setLastTransactionAt(transactionTime);
         account_rp.save(account);
         Transaction txt = new Transaction();
         txt.setAccount(account);
         txt.setTypes("DEPOSIT");
         txt.setAmount(amount);
         txt.setBalanceAfter(newBalance);
+        txt.setTimestamp(transactionTime);
 
-        return transaction_rp.save(txt);
+        Transaction saved = transaction_rp.save(txt);
+        account_rp.incrementTransactionCount(accUuid.toString());
+        return saved;
     }
 
     @Transactional
@@ -49,7 +54,9 @@ public class transaction_service {
                     "ยอดเงินในบัญชีไม่เพียงพอ ยอดเงิน : " + account.getBalanceAmount() + "บาท");
         }
         double newBalance = account.getBalanceAmount() - amount;
+        LocalDateTime transactionTime = LocalDateTime.now();
         account.setBalanceAmount(newBalance);
+        account.setLastTransactionAt(transactionTime);
         account_rp.save(account);
 
         Transaction txt = new Transaction();
@@ -57,8 +64,11 @@ public class transaction_service {
         txt.setTypes("WITHDRAW");
         txt.setAmount(amount);
         txt.setBalanceAfter(newBalance);
+        txt.setTimestamp(transactionTime);
 
-        return transaction_rp.save(txt);
+        Transaction saved = transaction_rp.save(txt);
+        account_rp.incrementTransactionCount(accUuid.toString());
+        return saved;
     }
 
     public Double getBalance(UUID accUuid) {
@@ -78,24 +88,33 @@ public class transaction_service {
             Pageable pageable,
             Integer month,
             Integer year) {
+        long serviceStartNanos = System.nanoTime();
         if ((month == null) != (year == null)) {
             throw new IllegalArgumentException("month and year must be provided together");
         }
 
-        account_rp.findById(accUuid)
+        long accountLookupStartNanos = System.nanoTime();
+        Account account = account_rp.findById(accUuid)
                 .orElseThrow(() -> new RuntimeException("Not Found Id " + accUuid));
+        long accountLookupElapsedNanos = System.nanoTime() - accountLookupStartNanos;
 
         Page<Transaction> transactions;
+        long historyQueryElapsedNanos;
+        long countQueryElapsedNanos;
 
         if (month == null) {
-            long offset = pageable.getOffset();
             int limit = pageable.getPageSize();
+            long total = account.getTransactionCount();
+            PageWindow window = pageWindow(total, pageable);
 
-            var content = transaction_rp.findTransactionHistoryDeferred(
-                    accUuid.toString(),
-                    limit,
-                    offset);
-            long total = transaction_rp.countTransactionHistoryByAccount(accUuid.toString());
+            long historyQueryStartNanos = System.nanoTime();
+            var content = window.fromEnd()
+                    ? transaction_rp.findLastTransactionHistoryDeferred(
+                            accUuid.toString(), window.actualSize(), window.reverseOffset())
+                    : transaction_rp.findTransactionHistoryDeferred(
+                            accUuid.toString(), limit, window.forwardOffset());
+            historyQueryElapsedNanos = System.nanoTime() - historyQueryStartNanos;
+            countQueryElapsedNanos = 0;
             transactions = new PageImpl<>(content, pageable, total);
 
         } else {
@@ -103,17 +122,49 @@ public class transaction_service {
             LocalDateTime startDate = selectedMonth.atDay(1).atStartOfDay();
             LocalDateTime endDate = selectedMonth.plusMonths(1).atDay(1).atStartOfDay();
 
-            transactions = transaction_rp
-                    .findByAccount_AccountIdAndTimestampGreaterThanEqualAndTimestampLessThanOrderByTimestampDesc(
-                            accUuid, startDate, endDate, pageable);
+            long countQueryStartNanos = System.nanoTime();
+            long total = transaction_rp.countTransactionHistoryByAccountAndDate(
+                    accUuid.toString(), startDate, endDate);
+            countQueryElapsedNanos = System.nanoTime() - countQueryStartNanos;
+            PageWindow window = pageWindow(total, pageable);
+            long historyQueryStartNanos = System.nanoTime();
+            var content = window.fromEnd()
+                    ? transaction_rp.findLastTransactionHistoryDeferredByDate(
+                            accUuid.toString(), startDate, endDate, window.actualSize(), window.reverseOffset())
+                    : transaction_rp.findTransactionHistoryDeferredByDate(
+                            accUuid.toString(), startDate, endDate, pageable.getPageSize(), window.forwardOffset());
+            historyQueryElapsedNanos = System.nanoTime() - historyQueryStartNanos;
+            transactions = new PageImpl<>(content, pageable, total);
         }
 
-        return transactions.map(t -> new TransactionHistoryDTO(
+        Page<TransactionHistoryDTO> result = transactions.map(t -> new TransactionHistoryDTO(
                 t.getTransactionId(),
                 t.getAmount(),
                 t.getBalanceAfter(),
                 t.getTimestamp(),
                 t.getTypes()));
+        long serviceElapsedNanos = System.nanoTime() - serviceStartNanos;
+
+        System.out.printf("Performance gethistory repository.accountLookup: %.3f ms%n",
+                accountLookupElapsedNanos / 1_000_000.0);
+        System.out.printf("Performance gethistory repository.historyQuery: %.3f ms%n",
+                historyQueryElapsedNanos / 1_000_000.0);
+        System.out.printf("Performance gethistory repository.countQuery: %.3f ms%n",
+                countQueryElapsedNanos / 1_000_000.0);
+        System.out.printf("Performance gethistory service.total: %.3f ms%n",
+                serviceElapsedNanos / 1_000_000.0);
+        return result;
     }
+
+    private PageWindow pageWindow(long totalElements, Pageable pageable) {
+        long forwardOffset = pageable.getOffset();
+        long remaining = Math.max(0L, totalElements - forwardOffset);
+        int actualSize = (int) Math.min(pageable.getPageSize(), remaining);
+        long reverseOffset = Math.max(0L, totalElements - forwardOffset - actualSize);
+        boolean fromEnd = actualSize > 0 && reverseOffset < forwardOffset;
+        return new PageWindow(forwardOffset, actualSize, reverseOffset, fromEnd);
+    }
+
+    private record PageWindow(long forwardOffset, int actualSize, long reverseOffset, boolean fromEnd) {}
 
 }

@@ -10,6 +10,9 @@ let latestBalance = null;
 let historyRequestId = 0;
 let activeMonth = null;
 let activeYear = null;
+let totalPages = 0;
+let inFlightRequestKey = null;
+let loadedRequestKey = null;
 
 const MONTH_NAMES = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -22,11 +25,24 @@ document.addEventListener('DOMContentLoaded', () => {
     updateBalanceDescription();
     document.getElementById('applyMonthFilter').addEventListener('click', applyMonthFilter);
     document.getElementById('clearMonthFilter').addEventListener('click', clearMonthFilter);
+    document.getElementById('firstPage').addEventListener('click', () => {
+        if (selectedAccountId) fetchHistory(selectedAccountId, 0);
+    });
     document.getElementById('previousPage').addEventListener('click', () => {
         if (currentPage > 0 && selectedAccountId) fetchHistory(selectedAccountId, currentPage - 1);
     });
     document.getElementById('nextPage').addEventListener('click', () => {
-        if (selectedAccountId) fetchHistory(selectedAccountId, currentPage + 1);
+        if (selectedAccountId && currentPage + 1 < totalPages) fetchHistory(selectedAccountId, currentPage + 1);
+    });
+    document.getElementById('lastPage').addEventListener('click', () => {
+        if (selectedAccountId && totalPages > 0) fetchHistory(selectedAccountId, totalPages - 1);
+    });
+    document.getElementById('goToPageForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const requestedPage = Number(document.getElementById('goToPage').value);
+        if (selectedAccountId && Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= totalPages) {
+            fetchHistory(selectedAccountId, requestedPage - 1);
+        }
     });
 });
 
@@ -200,8 +216,16 @@ function renderPageNumbers(page) {
 function updatePagination(page) {
     const previous = document.getElementById('previousPage');
     const next = document.getElementById('nextPage');
-    previous.disabled = page.first;
-    next.disabled = page.last || page.totalPages === 0;
+    const first = document.getElementById('firstPage');
+    const last = document.getElementById('lastPage');
+    const goButton = document.getElementById('goToPageButton');
+    totalPages = Number(page.totalPages || 0);
+    previous.disabled = page.first || totalPages === 0;
+    first.disabled = page.first || totalPages === 0;
+    next.disabled = page.last || totalPages === 0;
+    last.disabled = page.last || totalPages === 0;
+    goButton.disabled = totalPages === 0;
+    document.getElementById('goToPage').max = String(totalPages);
     renderPageNumbers(page);
     document.getElementById('pageDisplay').textContent =
         `หน้า ${page.totalPages === 0 ? 0 : page.number + 1} / ${page.totalPages}`;
@@ -210,16 +234,21 @@ function updatePagination(page) {
 }
 
 async function fetchHistory(id, page = 0) {
+    const requestKey = JSON.stringify([id, page, activeMonth, activeYear]);
+    if (requestKey === inFlightRequestKey || requestKey === loadedRequestKey) return;
     const requestId = ++historyRequestId;
+    inFlightRequestKey = requestKey;
     selectedAccountId = id;
-    currentPage = page;
     document.getElementById('historyBox').classList.remove('hidden');
     document.getElementById('currentIdDisplay').textContent = id;
     document.getElementById('currentBalDisplay').textContent = latestBalance === null
         ? 'กำลังโหลด...' : `${Number(latestBalance).toLocaleString('th-TH', { minimumFractionDigits: 2 })} ฿`;
     setTableMessage('⏳ กำลังดึงประวัติธุรกรรม...');
     document.getElementById('previousPage').disabled = true;
+    document.getElementById('firstPage').disabled = true;
     document.getElementById('nextPage').disabled = true;
+    document.getElementById('lastPage').disabled = true;
+    document.getElementById('goToPageButton').disabled = true;
 
     try {
         const query = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
@@ -242,6 +271,7 @@ async function fetchHistory(id, page = 0) {
         }
         const content = data.content;
         currentPage = Number(data.number ?? page);
+        loadedRequestKey = requestKey;
 
         if (currentPage === 0) {
             latestBalance = content.length > 0 ? content[0].balanceAfter : null;
@@ -293,5 +323,7 @@ async function fetchHistory(id, page = 0) {
         if (requestId !== historyRequestId) return;
         document.getElementById('currentBalDisplay').textContent = 'ไม่พบประวัติ หรือโหลดข้อมูลไม่สำเร็จ';
         setTableMessage(`❌ ${err.message}`, 'py-6 text-center text-rose-500');
+    } finally {
+        if (requestId === historyRequestId) inFlightRequestKey = null;
     }
 }
