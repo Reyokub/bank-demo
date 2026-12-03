@@ -3,6 +3,7 @@ package com.bank.bank_demo.service;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.UUID;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -77,6 +78,15 @@ public class transaction_service {
         Account account = account_rp.findById(accUuid)
                 .orElseThrow(() -> new RuntimeException("Not Found Id" + accUuid));
         return account.getBalanceAmount();
+    }
+
+    public Optional<TransactionHistoryDTO> findTransactionById(UUID transactionId) {
+        return transaction_rp.findById(transactionId).map(transaction -> new TransactionHistoryDTO(
+                transaction.getTransactionId(),
+                transaction.getAmount(),
+                transaction.getBalanceAfter(),
+                transaction.getTimestamp(),
+                transaction.getTypes()));
     }
 
     public Page<TransactionHistoryDTO> getHistory(

@@ -25,6 +25,14 @@
                     <span class="text-xs font-bold text-purple-700 block mb-2">⭐ เลือกจาก 5 บัญชีล่าสุดในระบบ (คลิกดึงประวัติทันที):</span>
                     <div id="top5List" class="flex flex-wrap gap-2 text-xs">⏳ กำลังโหลดรายชื่อ...</div>
                 </div>
+                <form id="transactionSearchForm" class="flex flex-col sm:flex-row gap-2" role="search">
+                    <input type="text" id="transactionUuid" placeholder="Search transaction UUID" autocomplete="off" spellcheck="false" class="w-full px-4 py-2.5 border rounded-xl focus:ring-2 focus:ring-purple-500 text-sm outline-none font-mono">
+                    <div class="flex gap-2">
+                        <button id="transactionSearchButton" type="submit" class="bg-slate-700 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl font-medium whitespace-nowrap text-sm">Search</button>
+                        <button id="clearTransactionSearch" type="button" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm">Clear</button>
+                    </div>
+                </form>
+                <p id="transactionSearchStatus" class="hidden text-sm" role="status" aria-live="polite"></p>
             </div>
 
             <div id="historyBox" class="hidden space-y-4">
@@ -101,6 +109,6 @@
             </div>
         </div>
     </div>
-    <script src="/js/history.js?v=7"></script>
+    <script src="/js/history.js?v=8"></script>
 </body>
 </html>

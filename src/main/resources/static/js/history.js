@@ -1,5 +1,6 @@
 const GET_ALL_ACC_URL = '/controller/accounts/getUserAll';
 const RECENT_TX_ACCOUNTS_URL = '/controller/accounts/getRecentTransactionAccounts';
+const TRANSACTION_BY_ID_URL = '/api/transactions';
 const BASE_TX = '/controller/transaction';
 const PAGE_SIZE = 25;
 
@@ -13,6 +14,7 @@ let activeYear = null;
 let totalPages = 0;
 let inFlightRequestKey = null;
 let loadedRequestKey = null;
+let transactionSearchMode = false;
 
 const MONTH_NAMES = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -25,6 +27,8 @@ document.addEventListener('DOMContentLoaded', () => {
     updateBalanceDescription();
     document.getElementById('applyMonthFilter').addEventListener('click', applyMonthFilter);
     document.getElementById('clearMonthFilter').addEventListener('click', clearMonthFilter);
+    document.getElementById('transactionSearchForm').addEventListener('submit', searchTransaction);
+    document.getElementById('clearTransactionSearch').addEventListener('click', clearTransactionSearch);
     document.getElementById('firstPage').addEventListener('click', () => {
         if (selectedAccountId) fetchHistory(selectedAccountId, 0);
     });
@@ -45,6 +49,106 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function searchTransaction(event) {
+    event.preventDefault();
+    const input = document.getElementById('transactionUuid');
+    const transactionId = input.value.trim();
+    const status = document.getElementById('transactionSearchStatus');
+    if (!UUID_PATTERN.test(transactionId)) {
+        ++historyRequestId;
+        transactionSearchMode = true;
+        inFlightRequestKey = null;
+        loadedRequestKey = null;
+        document.getElementById('historyBox').classList.remove('hidden');
+        document.getElementById('currentIdDisplay').textContent = 'Transaction search';
+        document.getElementById('currentBalDisplay').textContent = '—';
+        setTableMessage('Invalid transaction UUID', 'py-6 text-center text-rose-500');
+        document.getElementById('transactionSearchButton').disabled = false;
+        disableHistoryPagination();
+        status.textContent = 'Invalid transaction UUID';
+        status.className = 'text-sm text-rose-600';
+        return;
+    }
+
+    const requestId = ++historyRequestId;
+    transactionSearchMode = true;
+    loadedRequestKey = null;
+    inFlightRequestKey = null;
+    const searchButton = document.getElementById('transactionSearchButton');
+    searchButton.disabled = true;
+    status.textContent = 'Loading transaction...';
+    status.className = 'text-sm text-slate-500';
+    document.getElementById('historyBox').classList.remove('hidden');
+    document.getElementById('currentIdDisplay').textContent = `Transaction: ${transactionId}`;
+    document.getElementById('currentBalDisplay').textContent = 'Loading...';
+    setTableMessage('Loading transaction...');
+    disableHistoryPagination();
+
+    try {
+        const response = await fetch(`${TRANSACTION_BY_ID_URL}/${encodeURIComponent(transactionId)}`);
+        if (requestId !== historyRequestId) return;
+        if (response.status === 404) throw new Error('Transaction not found');
+        if (!response.ok) {
+            const message = await response.text();
+            throw new Error(message || 'Could not search transaction');
+        }
+        const transaction = await response.json();
+        if (requestId !== historyRequestId) return;
+        if (!transaction || typeof transaction !== 'object' || Array.isArray(transaction)) {
+            throw new Error('API response format mismatch: expected a transaction object.');
+        }
+        renderTransactions([transaction]);
+        document.getElementById('currentIdDisplay').textContent = transaction.accountId || `Transaction: ${transactionId}`;
+        document.getElementById('balanceDescription').textContent = 'Balance after transaction';
+        document.getElementById('currentBalDisplay').textContent = transaction.balanceAfter == null
+            ? '—' : `${Number(transaction.balanceAfter).toLocaleString('th-TH', { minimumFractionDigits: 2 })} ฿`;
+        document.getElementById('pageDisplay').textContent = '1 / 1';
+        document.getElementById('totalElementsDisplay').textContent = '1 transaction';
+        status.textContent = '';
+        status.className = 'hidden text-sm';
+    } catch (error) {
+        if (requestId !== historyRequestId) return;
+        status.textContent = error.message;
+        status.className = 'text-sm text-rose-600';
+        document.getElementById('currentBalDisplay').textContent = '—';
+        setTableMessage(error.message, 'py-6 text-center text-rose-500');
+        document.getElementById('pageDisplay').textContent = '0 / 0';
+        document.getElementById('totalElementsDisplay').textContent = '0 transactions';
+    } finally {
+        if (requestId === historyRequestId) searchButton.disabled = false;
+    }
+}
+
+function clearTransactionSearch() {
+    document.getElementById('transactionUuid').value = '';
+    document.getElementById('transactionSearchButton').disabled = false;
+    const status = document.getElementById('transactionSearchStatus');
+    status.textContent = '';
+    status.className = 'hidden text-sm';
+    if (!transactionSearchMode) return;
+
+    transactionSearchMode = false;
+    if (selectedAccountId) {
+        loadedRequestKey = null;
+        latestBalance = null;
+        updateBalanceDescription();
+        fetchHistory(selectedAccountId, currentPage);
+    } else {
+        ++historyRequestId;
+        document.getElementById('historyBox').classList.add('hidden');
+        document.getElementById('historyTable').replaceChildren();
+    }
+}
+
+function disableHistoryPagination() {
+    ['firstPage', 'previousPage', 'nextPage', 'lastPage', 'goToPageButton'].forEach(id => {
+        document.getElementById(id).disabled = true;
+    });
+    document.getElementById('pageNumbers').replaceChildren();
+}
 
 function accountIdOf(account) {
     return account.accountId || account.id || account.accUuid || '';
@@ -237,6 +341,10 @@ async function fetchHistory(id, page = 0) {
     const requestKey = JSON.stringify([id, page, activeMonth, activeYear]);
     if (requestKey === inFlightRequestKey || requestKey === loadedRequestKey) return;
     const requestId = ++historyRequestId;
+    document.getElementById('transactionSearchButton').disabled = false;
+    transactionSearchMode = false;
+    document.getElementById('transactionSearchStatus').className = 'hidden text-sm';
+    document.getElementById('transactionUuid').value = '';
     inFlightRequestKey = requestKey;
     selectedAccountId = id;
     document.getElementById('historyBox').classList.remove('hidden');
@@ -288,6 +396,17 @@ async function fetchHistory(id, page = 0) {
             return;
         }
 
+        renderTransactions(content);
+    } catch (err) {
+        if (requestId !== historyRequestId) return;
+        document.getElementById('currentBalDisplay').textContent = 'ไม่พบประวัติ หรือโหลดข้อมูลไม่สำเร็จ';
+        setTableMessage(`❌ ${err.message}`, 'py-6 text-center text-rose-500');
+    } finally {
+        if (requestId === historyRequestId) inFlightRequestKey = null;
+    }
+}
+
+function renderTransactions(content) {
         const tbody = document.getElementById('historyTable');
         tbody.replaceChildren();
         content.forEach(tx => {
@@ -319,11 +438,4 @@ async function fetchHistory(id, page = 0) {
             row.append(timestampCell, typeCell, amountCell, balanceCell);
             tbody.append(row);
         });
-    } catch (err) {
-        if (requestId !== historyRequestId) return;
-        document.getElementById('currentBalDisplay').textContent = 'ไม่พบประวัติ หรือโหลดข้อมูลไม่สำเร็จ';
-        setTableMessage(`❌ ${err.message}`, 'py-6 text-center text-rose-500');
-    } finally {
-        if (requestId === historyRequestId) inFlightRequestKey = null;
-    }
 }
